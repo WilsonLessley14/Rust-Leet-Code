@@ -1,0 +1,24 @@
+[package]
+name = "rlc"
+version = "0.1.0"
+edition = "2021"
+description = "Daily LeetCode practice in Rust with level-calibrated AI review"
+license = "MIT"
+
+[[bin]]
+name = "rlc"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+toml = "0.8"
+ureq = { version = "2", features = ["json"] }
