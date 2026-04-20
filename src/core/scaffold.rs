@@ -13,6 +13,8 @@ pub fn render_problem_files(problem: &Problem, date: &str, readme_md: &str) -> F
     let cases_rs = render_cases_rs(&problem.example_testcases);
     let readme = render_readme(problem, date, readme_md);
     let metadata = render_metadata_json(problem, date);
+    let flake_nix = render_flake_nix(&problem.title_slug);
+    let envrc = render_envrc();
 
     let files = vec![
         FileEntry {
@@ -34,6 +36,14 @@ pub fn render_problem_files(problem: &Problem, date: &str, readme_md: &str) -> F
         FileEntry {
             path: PathBuf::from(".rlc.json"),
             content: metadata,
+        },
+        FileEntry {
+            path: PathBuf::from("flake.nix"),
+            content: flake_nix,
+        },
+        FileEntry {
+            path: PathBuf::from(".envrc"),
+            content: envrc,
         },
     ];
 
@@ -98,6 +108,40 @@ fn render_readme(problem: &Problem, date: &str, readme_md: &str) -> String {
         link = problem.link,
         body = readme_md.trim(),
     )
+}
+
+fn render_flake_nix(slug: &str) -> String {
+    format!(
+        r#"{{
+  description = "LeetCode practice: {slug}";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs = {{ self, nixpkgs }}:
+    let
+      systems = [ "x86_64-linux" "aarch64-darwin" ];
+      forEachSystem = f:
+        nixpkgs.lib.genAttrs systems (s: f nixpkgs.legacyPackages.${{s}});
+    in {{
+      devShells = forEachSystem (pkgs: {{
+        default = pkgs.mkShell {{
+          packages = with pkgs; [
+            cargo
+            rustc
+            rust-analyzer
+            rustfmt
+            clippy
+          ];
+        }};
+      }});
+    }};
+}}
+"#
+    )
+}
+
+fn render_envrc() -> String {
+    "use flake\n".to_string()
 }
 
 fn render_metadata_json(problem: &Problem, date: &str) -> String {
@@ -252,5 +296,52 @@ mod tests {
             .unwrap();
         assert!(cases.content.contains("// [2,7,11,15]"));
         assert!(cases.content.contains("// 9"));
+    }
+
+    #[test]
+    fn layout_includes_per_problem_flake_and_envrc() {
+        let p = problem_with_snippet(None);
+        let layout = render_problem_files(&p, "2026-04-17", "body");
+        let paths: Vec<_> = layout
+            .files
+            .iter()
+            .map(|f| f.path.to_string_lossy().to_string())
+            .collect();
+        assert!(paths.contains(&"flake.nix".to_string()));
+        assert!(paths.contains(&".envrc".to_string()));
+    }
+
+    #[test]
+    fn flake_nix_provides_rust_devshell() {
+        let flake = render_flake_nix("two-sum");
+        assert!(flake.contains("description = \"LeetCode practice: two-sum\""));
+        assert!(flake.contains("devShells"));
+        assert!(flake.contains("mkShell"));
+        assert!(flake.contains("cargo"));
+        assert!(flake.contains("rustc"));
+        assert!(flake.contains("rust-analyzer"));
+        assert!(flake.contains("rustfmt"));
+        assert!(flake.contains("clippy"));
+    }
+
+    #[test]
+    fn flake_nix_targets_both_systems() {
+        let flake = render_flake_nix("anything");
+        assert!(flake.contains("\"x86_64-linux\""));
+        assert!(flake.contains("\"aarch64-darwin\""));
+    }
+
+    #[test]
+    fn flake_nix_escapes_nix_interpolation_correctly() {
+        // The generated Nix code uses `${s}` as a Nix-level interpolation.
+        // Rust's `format!` must emit that verbatim (not swallow the braces).
+        let flake = render_flake_nix("x");
+        assert!(flake.contains("${s}"));
+        assert!(!flake.contains("${{s}}"));
+    }
+
+    #[test]
+    fn envrc_uses_flake() {
+        assert_eq!(render_envrc(), "use flake\n");
     }
 }

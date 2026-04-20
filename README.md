@@ -22,7 +22,8 @@ rlc today     # print the path to today's in-progress problem directory
 
 ```sh
 rlc fetch                         # scaffolded at ~/.rlc/problems/2026-04-17-two-sum/
-cd "$(rlc today)"
+cd "$(rlc today)"                 # each problem dir is a self-contained nix flake
+nix develop                       # or `direnv allow` — drops you into a shell with cargo & friends
 # ...solve the problem, edit src/lib.rs, write your own tests in tests/cases.rs
 cargo test
 rlc review                        # review.md appears in the problem dir; profile + history updated
@@ -91,6 +92,8 @@ Everything user state lives in `~/.rlc/`, outside the Nix store:
 │   └── log.jsonl                 # one line per completed problem
 └── problems/
     └── 2026-04-17-two-sum/
+        ├── flake.nix             # self-contained devShell — `nix develop` or direnv
+        ├── .envrc                # `use flake` for direnv users
         ├── Cargo.toml
         ├── src/lib.rs            # LeetCode Rust starter, plus `pub struct Solution;`
         ├── tests/cases.rs        # example testcases as comments, your tests here
@@ -98,6 +101,10 @@ Everything user state lives in `~/.rlc/`, outside the Nix store:
         ├── .rlc.json             # metadata (slug, difficulty, tags, date, link)
         └── review.md             # written by `rlc review`
 ```
+
+Each problem directory is a standalone flake with its own Rust devShell
+(cargo, rustc, rust-analyzer, rustfmt, clippy) pinned to `nixos-unstable`.
+No per-problem setup or PATH juggling — `cd` in, `nix develop`, solve.
 
 ## Architecture
 
