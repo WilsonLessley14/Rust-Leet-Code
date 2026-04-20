@@ -36,7 +36,7 @@ Add as an input:
 ```nix
 # flake.nix
 {
-  inputs.rlc.url = "github:wlessley/rlc";  # or a path:... while iterating locally
+  inputs.rlc.url = "github:WilsonLessley14/Rust-Leet-Code";  # or a path:... while iterating locally
 }
 ```
 
